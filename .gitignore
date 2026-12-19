@@ -1,0 +1,15 @@
+.ha/
+.current/
+.venv/
+node_modules/
+__pycache__/
+.ruff_cache/
+.pytest_cache/
+.coverage*
+test-results/
+playwright-report/
+*.pyz
+*.zip
+.env*
+*.log
+.DS_Store
