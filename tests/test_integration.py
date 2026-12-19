@@ -42,3 +42,146 @@ async def test_setup(hass):
         await hass.config_entries.async_remove(entry.entry_id)
         assert not er.async_entries_for_config_entry(registry, entry.entry_id)
         assert not hass.data[DOMAIN]["servers"]
+
+
+async def test_permissions_websocket_art_and_revocation(
+    hass,
+    hass_client,
+    hass_ws_client,
+    hass_read_only_access_token,
+    hass_read_only_user,
+    hass_admin_user,
+):
+    from homeassistant.components import frontend
+    from homeassistant.core import Context
+    from homeassistant.exceptions import Unauthorized
+
+    one, two = new_entry("one"), new_entry("two")
+    with (
+        patch.object(
+            Plex, "identity", side_effect=[("one", "A"), ("two", "B"), ("one", "A")]
+        ),
+        patch.object(
+            Plex,
+            "sessions",
+            side_effect=lambda: [
+                (
+                    ("k", "r", "s"),
+                    "/library/metadata/9/thumb",
+                    {"title": "Sky", "state": "playing", "decision": "direct_stream"},
+                )
+            ],
+        ),
+        patch.object(Plex, "artwork", return_value=(b"fixture", "image/jpeg")) as art,
+    ):
+        for entry in (one, two):
+            entry.add_to_hass(hass)
+            if entry is one:
+                hass.config_entries.async_update_entry(
+                    entry, options={"users": [hass_read_only_user.id]}
+                )
+            assert await hass.config_entries.async_setup(entry.entry_id)
+        url = hass.data[DOMAIN]["url"]
+        assert url in hass.data[frontend.DATA_EXTRA_MODULE_URL].urls
+
+        async def subscribe(client):
+            await client.send_json({"id": 1, "type": "plex_sessions/subscribe"})
+            assert (await client.receive_json())["success"]
+            return (await client.receive_json())["event"]["servers"]
+
+        admin = await hass_ws_client(hass)
+        viewer = await hass_ws_client(hass, access_token=hass_read_only_access_token)
+        all_servers = await subscribe(admin)
+        assert len(all_servers) == 2
+        permitted = await subscribe(viewer)
+        assert [s["id"] for s in permitted] == [one.entry_id]
+        assert "fake" not in str(permitted) and "/library" not in str(permitted)
+
+        def path(server):
+            return (
+                "/api/plex_sessions/art/"
+                + server["id"]
+                + "/"
+                + server["sessions"][0]["art"]
+            )
+
+        auth = await hass_client(hass_read_only_access_token)
+        anon = await hass_client(None)
+        assert (await anon.get(path(permitted[0]))).status == 401
+        assert (await auth.get(path(all_servers[1]))).status == 404
+        for _ in range(2):
+            response = await auth.get(path(permitted[0]))
+            assert (
+                response.status == 200
+                and "no-store" in response.headers["Cache-Control"]
+            )
+        assert art.await_count == 1
+        assert (await auth.get(url)).status == 200
+        with pytest.raises(Unauthorized):
+            await hass.services.async_call(
+                DOMAIN,
+                "get_sessions",
+                {"config_entry_id": one.entry_id},
+                blocking=True,
+                return_response=True,
+            )
+        response = await hass.services.async_call(
+            DOMAIN,
+            "get_sessions",
+            {"config_entry_id": two.entry_id},
+            blocking=True,
+            return_response=True,
+            context=Context(user_id=hass_admin_user.id),
+        )
+        assert response["sessions"][0]["title"] == "Sky"
+        hass.config_entries.async_update_entry(one, options={})
+        assert await hass.config_entries.async_reload(one.entry_id)
+        assert (await viewer.receive_json())["event"]["servers"] == []
+        assert (await auth.get(path(permitted[0]))).status == 404
+        await hass.config_entries.async_remove(one.entry_id)
+        assert url in hass.data[frontend.DATA_EXTRA_MODULE_URL].urls
+        await hass.config_entries.async_remove(two.entry_id)
+        assert url not in hass.data[frontend.DATA_EXTRA_MODULE_URL].urls
+
+
+async def test_notifications(hass):
+    from custom_components.plex_sessions.coordinator import Sessions
+
+    entry = new_entry("example")
+    entry.add_to_hass(hass)
+    api = Plex(None, entry.data)
+    rows = [(("4", "7", "1"), None, {"state": "playing", "position": 0})]
+    with patch.object(Plex, "sessions", side_effect=[rows, TimeoutError(), []]):
+        c = Sessions(hass, entry, api)
+        await c.async_refresh()
+        assert c.interval() == 10
+        c._connected()
+        assert c.interval() == 30
+        c.changed.clear()
+        c._notification(
+            {
+                "type": "playing",
+                "PlaySessionStateNotification": [
+                    {
+                        "state": "paused",
+                        "ratingKey": "7",
+                        "sessionKey": 4,
+                        "viewOffset": 5600,
+                    }
+                ],
+            }
+        )
+        assert c.data[0]["position"] == 5.6 and c.data[0]["state"] == "paused"
+        assert not c.changed.is_set()
+        c._notification(
+            {
+                "type": "playing",
+                "PlaySessionStateNotification": [{"state": "stopped", "sessionKey": 4}],
+            }
+        )
+        assert c.changed.is_set()
+        await c.async_refresh()
+        assert not c.last_update_success and c.failures == 1
+        await c.async_refresh()
+        assert c.last_update_success and not c.data and c.interval() == 120
+        await c.stop()
