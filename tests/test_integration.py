@@ -185,3 +185,65 @@ async def test_notifications(hass):
         await c.async_refresh()
         assert c.last_update_success and not c.data and c.interval() == 120
         await c.stop()
+
+
+async def test_websocket_dropout_reconciles_and_resubscribes(hass):
+    """Run both workers through a socket loss and a missed stop event."""
+    import asyncio
+
+    from aiohttp import ClientError
+
+    entry = new_entry("dropout")
+    entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(entry, options={"notifications": True})
+    drop = asyncio.Event()
+    first = asyncio.Event()
+    restored = asyncio.Event()
+    reconciled = asyncio.Event()
+    listeners = 0
+
+    async def listen(connected, notify):
+        nonlocal listeners
+        listeners += 1
+        try:
+            connected()
+            if not first.is_set():
+                first.set()
+                await drop.wait()
+                raise ClientError
+            restored.set()
+            await asyncio.Event().wait()
+        finally:
+            listeners -= 1
+
+    async def sessions():
+        if drop.is_set():
+            reconciled.set()
+            return []
+        return [
+            (("1", "2", "3"), None, {"state": "playing", "decision": "direct_play"})
+        ]
+
+    with (
+        patch.object(Plex, "identity", return_value=("dropout", "Server")),
+        patch.object(Plex, "sessions", side_effect=sessions),
+        patch.object(Plex, "listen", side_effect=listen),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        try:
+            c = entry.runtime_data
+            await asyncio.wait_for(first.wait(), 2)
+            assert c.connected and c.interval() == 30
+            drop.set()
+            await asyncio.wait_for(reconciled.wait(), 4)
+            assert not c.connected and c.interval() == 30 and c.data == []
+            await asyncio.wait_for(restored.wait(), 7)
+            assert c.connected and c.interval() == 120
+            assert listeners == 1 and c.connections == 2
+            assert await hass.config_entries.async_reload(entry.entry_id)
+            assert c.closed and all(t.done() for t in c.tasks)
+            await hass.async_block_till_done()
+            assert listeners == 1
+        finally:
+            await hass.config_entries.async_remove(entry.entry_id)
+        assert listeners == 0

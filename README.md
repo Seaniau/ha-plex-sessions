@@ -28,7 +28,13 @@ Once the repository is public, add `Seaniau/ha-plex-sessions` as an **Integratio
 
 ## Card settings
 
-Start with the visual editor or paste the following into a manual card.
+[Preview the Home Assistant card editor](docs/editor.png) with a simulated stream.
+
+Select **Edit card** to change the heading and layout. Open **Appearance** to adjust artwork, accent colour, viewer names and the summary. Use **Filters** to choose a server, media type or Plex user. **Advanced** controls idle behaviour and transcoding progress. Hidden options keep their values when you switch layouts or disable artwork.
+
+The colour picker saves hex colours. Existing CSS colour expressions stay editable as text. Clear the expression to restore the picker. The artwork slider sets a preferred width in expandable and detailed layouts. The card scales artwork down to fit narrow columns.
+
+For YAML setup, paste the following into a manual card.
 
 ```yaml
 type: custom:plex-sessions-card

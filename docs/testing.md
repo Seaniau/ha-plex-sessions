@@ -34,13 +34,17 @@ Use an owned Plex server. Never save real responses or unsanitised traces as tes
 
 Record each check with build SHA, client type, observed result and any discrepancy. Treat each check below as pending until verified on the actual installation.
 
-On beta 2, live polling checks covered play, pause, resume and stop. The active count matched the official integration. Plex Web testing confirmed episode artwork, local and remote client labels, audio conversion and hardware video transcoding. The tester also reported a brief “Connecting…” flash with **Hide when idle** enabled. For beta 3, leave the dashboard idle for a minute, then start and stop playback. Check that the card appears only during the session and stays hidden after the exit animation.
+On beta 2, live polling checks covered play, pause, resume and stop. The active count matched the official integration. Plex Web testing confirmed episode artwork, local and remote client labels, audio conversion and hardware video transcoding. The tester also reported a brief “Connecting…” flash with **Hide when idle** enabled. The tester subsequently confirmed the idle flicker was resolved.
 
 The tester observed noticeably quicker updates after enabling Plex WebSocket notifications. Long-duration checks, event loss and reconnection still need live measurements.
 
-On beta 4, a local Chromium run against Home Assistant 2026.12.2 used simulated Plex approval and a single synthetic server. The native setup dialog opened the popup. The return page closed it and setup reached the Home Assistant device naming screen without a manual confirmation or address choice. Real Plex sign-in still needs verification.
+On beta 4, a local Chromium run against Home Assistant 2026.12.2 used simulated Plex approval and a single synthetic server. The native setup dialog opened the popup. The return page closed it and setup reached the Home Assistant device naming screen without a manual confirmation or address choice. The tester subsequently confirmed the revised sign-in worked on the live installation.
 
-For beta 4, test **Reconfigure → Sign in with Plex** on the existing server. Verify automatic continuation with one local server and no additional Submit click. Check that the existing device, settings, card and entities remain in place. Repeat via HA Cloud and the Companion app, recording separately whether the browser closes the popup and whether setup continues.
+Beta 5 adds an automated WebSocket disconnect and recovery check. It verifies that a missed stop is reconciled via polling, a fresh socket takes over and reload leaves one listener. An in-memory Home Assistant Recorder test verifies that the session count is stored without session attributes. It also checks anonymisation and disabling the structured sensor.
+
+With synthetic sessions in Chromium, the native card editor was exercised on Home Assistant 2026.10.4 and 2026.12.2. An early bundle load originally left the card unregistered on 2026.10.4. After deferring registration, both versions loaded the card, updated the preview, saved changes, retained the selected server on disk and reopened the editor. The form fitted a 390 px viewport on both versions. Companion app checks remain separate.
+
+Before publishing, try editing an existing card in the live dashboard. Change the accent and artwork size, toggle artwork and idle visibility, then save and reopen the card. Verify the previous server selection and all unrelated settings remain intact.
 
 | Stage | Check | Expected result |
 | --- | --- | --- |

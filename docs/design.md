@@ -24,4 +24,6 @@ The card uses authenticated HA fetches, including when accessing HA remotely. Th
 
 ## Lifecycle
 
+The card and its editor share one bundle. It waits for the Home Assistant root element before initialising Lit, so an early script load does not register elements in an obsolete registry. The editor supplies Home Assistant forms with permitted server names and IDs, keeps hidden settings and writes the same flat configuration keys as the YAML editor.
+
 The frontend bundle is served from one static route. Its content hash versions the module URL. The first loaded entry registers the module, and the last unload removes its registration. Domain-wide HTTP routes and WebSocket commands persist until Core restarts. They resolve current entries at request time and have no session data after the last unload. HA owns entity and device registry cleanup. Unload cancels per-entry workers, empties caches and informs card subscribers. Users retain their dashboard configurations.

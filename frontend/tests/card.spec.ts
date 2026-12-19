@@ -3,6 +3,29 @@ import { resolve } from "node:path";
 const cardPath = resolve(
   "../custom_components/plex_sessions/frontend/plex-sessions-card.js",
 );
+async function registerHomeAssistant(page: Page) {
+  await page.evaluate(() => {
+    customElements.define("home-assistant", class extends HTMLElement {});
+  });
+}
+
+test("early bundle waits for Home Assistant before registering the card and editor", async ({
+  page,
+}) => {
+  await page.addScriptTag({ path: cardPath, type: "module" });
+  const registered = () =>
+    page.evaluate(() =>
+      ["plex-sessions-editor", "plex-sessions-card"].map(
+        (name) => !!customElements.get(name),
+      ),
+    );
+  expect(await registered()).toEqual([false, false]);
+  await registerHomeAssistant(page);
+  await expect.poll(registered).toEqual([true, true]);
+  await page.addScriptTag({ path: cardPath, type: "module" });
+  expect(await page.evaluate(() => (window as any).customCards.length)).toBe(1);
+});
+
 async function render(page: Page, width = 420, layout = "expandable") {
   await page.setViewportSize({ width, height: 1040 });
   await page.setContent(
@@ -32,6 +55,7 @@ async function render(page: Page, width = 420, layout = "expandable") {
       },
     );
   });
+  await registerHomeAssistant(page);
   await page.addScriptTag({ path: cardPath, type: "module" });
   await page.evaluate(async (layout) => {
     await customElements.whenDefined("plex-sessions-card");
@@ -246,26 +270,142 @@ test("compact and detailed, filters, pause, idle and errors", async ({
   await expect(page.getByRole("status")).toContainText("unavailable");
 });
 
-test("editor updates and lifecycle cleanup", async ({ page }) => {
+async function openEditor(page: Page, config: Record<string, unknown>) {
   await render(page);
-  await page.evaluate(() => {
+  await page.evaluate((config) => {
     const w = window as any;
-    const editor = w.card.constructor.getConfigElement();
-    editor.setConfig({ type: "custom:plex-sessions-card", layout: "compact" });
+    const editor = (w.editor = w.card.constructor.getConfigElement());
+    editor.setConfig({ type: "custom:plex-sessions-card", ...config });
+    editor.hass = {
+      connection: {
+        subscribeMessage: async (cb: any) => {
+          w.sendServers = cb;
+          cb(w.data);
+          return () => {
+            w.unsubscribed = true;
+          };
+        },
+      },
+    };
     editor.addEventListener("config-changed", (event: any) => {
-      w.card.setConfig(event.detail.config);
+      w.saved = event.detail.config;
+      w.card.setConfig(w.saved);
     });
     document.body.append(editor);
+    w.form = () => editor.shadowRoot.querySelector("ha-form");
+    w.fields = () => w.form().schema.flatMap((f: any) => f.schema ?? [f]);
+  }, config);
+  await expect(page.locator("plex-sessions-editor ha-form")).toHaveCount(1);
+}
+
+// Exercise the same event contract as ha-form without bundling HA's frontend.
+async function changeForm(page: Page, patch: Record<string, unknown>) {
+  return page.evaluate((patch) => {
+    const w = window as any;
+    const form = w.form();
+    form.dispatchEvent(
+      new CustomEvent("value-changed", {
+        detail: { value: { ...form.data, ...patch } },
+      }),
+    );
+    return w.saved;
+  }, patch);
+}
+
+test("native form updates the preview and preserves hidden settings", async ({
+  page,
+}) => {
+  await openEditor(page, {
+    layout: "compact",
+    backdrop: true,
+    poster_width: 128,
+    empty_text: "Quiet",
+    grid_options: { columns: 12 },
+    accent: "#abc",
   });
-  await page.locator("select[name=layout]").selectOption("detailed");
+  const names = () =>
+    page.evaluate(() => (window as any).fields().map((f: any) => f.name));
+  expect(await names()).not.toContain("show_transcode_progress");
+  const saved = await changeForm(page, { layout: "detailed" });
+  expect(saved).toEqual({
+    type: "custom:plex-sessions-card",
+    layout: "detailed",
+    backdrop: true,
+    poster_width: 128,
+    empty_text: "Quiet",
+    grid_options: { columns: 12 },
+    accent: "#abc",
+  });
   await expect(page.locator("dl")).toHaveCount(2);
-  await page.locator("input[name=show_art]").uncheck();
+  expect(await names()).toContain("poster_width");
+  expect(await names()).toContain("show_transcode_progress");
+  await changeForm(page, { show_art: false, hide_idle: true });
   await expect(page.locator("img")).toHaveCount(0);
+  for (const key of ["backdrop", "poster_width", "empty_text"])
+    expect(await names()).not.toContain(key);
+  const restored = await changeForm(page, {
+    show_art: true,
+    hide_idle: false,
+    accent: [1, 34, 255],
+  });
+  expect(restored).toMatchObject({
+    accent: "#0122ff",
+    backdrop: true,
+    poster_width: 128,
+    empty_text: "Quiet",
+  });
+  await expect(page.locator("plex-sessions-card")).toHaveCSS(
+    "--ps-accent",
+    "#0122ff",
+  );
   await page.evaluate(() => {
     const w = window as any;
+    w.editor.remove();
     w.update({ version: 2, servers: [] });
   });
+  expect(await page.evaluate(() => (window as any).unsubscribed)).toBe(true);
   await expect(page.getByRole("status")).toContainText("Card update required");
+});
+
+test("native filters keep server scope during reload and support clearing filters", async ({
+  page,
+}) => {
+  await openEditor(page, {
+    server: "1",
+    media_type: "movie",
+    user: "Alex",
+    accent: "var(--primary-color)",
+  });
+  const options = () =>
+    page.evaluate(
+      () =>
+        (window as any).fields().find((f: any) => f.name === "server").selector
+          .select.options,
+    );
+  expect(await options()).toEqual([
+    { label: "All permitted servers", value: "*" },
+    { label: "Server", value: "1" },
+  ]);
+  await page.evaluate(() => (window as any).sendServers({ servers: [] }));
+  expect((await options())[1]).toEqual({
+    label: "Configured server (unavailable)",
+    value: "1",
+  });
+  expect(await changeForm(page, { title: "Stream" })).toMatchObject({
+    server: "1",
+    accent: "var(--primary-color)",
+  });
+  expect(
+    await changeForm(page, {
+      server: "*",
+      media_type: "*",
+      user: "",
+      accent: "",
+    }),
+  ).toEqual({ type: "custom:plex-sessions-card", title: "Stream" });
+  expect(await page.evaluate(() => (window as any).form().data.accent)).toEqual(
+    [235, 169, 32],
+  );
 });
 test("playback interpolation advances playing sessions only", async ({
   page,
@@ -293,6 +433,7 @@ test("playback interpolation advances playing sessions only", async ({
 test("hide_idle stays collapsed between mounting and the first snapshot", async ({
   page,
 }) => {
+  await registerHomeAssistant(page);
   await page.addScriptTag({ path: cardPath, type: "module" });
   await page.evaluate(async () => {
     await customElements.whenDefined("plex-sessions-card");
