@@ -134,3 +134,20 @@ def test_bad_responses_are_not_idle():
     ):
         with pytest.raises(ValueError):
             snapshot(value)
+
+
+def test_remux_container_is_not_video_transcoding():
+    _, _, row = parse(
+        {
+            "sessionKey": 4,
+            "Media": [{"Part": [{"decision": "transcode"}]}],
+            "TranscodeSession": {"videoDecision": "copy", "audioDecision": "copy"},
+        }
+    )
+    assert row["decision"] == "direct_stream" and "hardware" not in row
+
+
+def test_partial_sessions():
+    _, _, row = parse({"sessionKey": 4, "duration": 0, "viewOffset": "nan"})
+    assert row["decision"] == "unknown" and "position" not in row
+    assert aggregate([row])["bandwidth"] is None

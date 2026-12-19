@@ -87,6 +87,41 @@ class PlexSessions extends LitElement {
   private generation = 0;
   private timer?: number;
   private anchor = 0;
+  private pendingExit?: number;
+  private accept(p: Payload) {
+    window.clearTimeout(this.pendingExit);
+    const apply = () => {
+      this.error =
+        p.version !== 1 ? "Card update required. Refresh Home Assistant." : "";
+      this.snapshot = this.error ? undefined : p;
+      this.anchor = performance.now();
+      this.sync();
+    };
+    // Delay only ordinary stream departures. Access changes clear artwork immediately.
+    const visible = this.servers();
+    const canAnimate =
+      p.version === 1 &&
+      !document.hidden &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches &&
+      visible.every((old) =>
+        p.servers.some((s) => s.id === old.id && s.available),
+      );
+    const current = new Set(
+      p.servers.flatMap((server) =>
+        server.sessions.map((s) => server.id + "/" + s.id),
+      ),
+    );
+    let leaving = false;
+    for (const node of this.renderRoot.querySelectorAll<HTMLElement>(
+      "article",
+    )) {
+      const ended = canAnimate && !current.has(node.dataset.key || "");
+      node.classList.toggle("leaving", ended);
+      leaving ||= ended;
+    }
+    if (leaving) this.pendingExit = window.setTimeout(apply, 160);
+    else apply();
+  }
   private opened = new Set<string>();
   private art = new Map<string, { src?: string; cancel: AbortController }>();
   private order = new Map<string, number>();
@@ -130,11 +165,13 @@ class PlexSessions extends LitElement {
     this.reset();
   }
   private offline = () => {
+    window.clearTimeout(this.pendingExit);
     this.error = "Reconnecting to Home Assistant…";
     this.snapshot = undefined;
     this.sync();
   };
   private reset() {
+    window.clearTimeout(this.pendingExit);
     this.generation++;
     this.connection?.removeEventListener?.("disconnected", this.offline);
     this.connection = undefined;
@@ -154,13 +191,7 @@ class PlexSessions extends LitElement {
       .subscribeMessage(
         (p) => {
           if (gen !== this.generation) return;
-          this.error =
-            p.version !== 1
-              ? "Card update required. Refresh Home Assistant."
-              : "";
-          this.snapshot = this.error ? undefined : p;
-          this.anchor = performance.now();
-          this.sync();
+          this.accept(p);
         },
         { type: eventType },
       )
@@ -249,12 +280,15 @@ class PlexSessions extends LitElement {
         if (entry.src) URL.revokeObjectURL(entry.src);
         this.art.delete(key);
       }
-    window.clearInterval(this.timer);
-    if (
+    const tick =
       this.isConnected &&
       !document.hidden &&
-      rows.some(({ s }) => s.state === "playing" && s.duration)
-    )
+      rows.some(({ s }) => s.state === "playing" && s.duration);
+    if (!tick) {
+      window.clearInterval(this.timer);
+      this.timer = undefined;
+    }
+    if (tick && this.timer === undefined)
       this.timer = window.setInterval(() => this.requestUpdate(), 1000);
     this.requestUpdate();
   }
@@ -373,7 +407,7 @@ class PlexSessions extends LitElement {
     const thumb = src
       ? html`<img src=${src} alt="" />`
       : icon(s.type === "track" ? "music-note" : "movie-open-outline");
-    return html`<article class=${cfg.layout || "expandable"}>
+    return html`<article data-key=${key} class=${cfg.layout || "expandable"}>
       ${cfg.backdrop && src ? html`<img class="backdrop" src=${src} alt="" />` : nothing}
       <div class="main">
         ${cfg.show_art !== false ? html`<div class=${s.type === "track" ? "poster square" : "poster"}>${thumb}</div>` : nothing}

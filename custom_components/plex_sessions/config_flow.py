@@ -62,7 +62,7 @@ class Flow(ce.ConfigFlow, domain=DOMAIN):
                             "context[device][product]": "Plex Sessions",
                         }
                     )
-                    .query_string
+                    .raw_query_string
                 )
             elif user_input is not None:
                 result = await request(

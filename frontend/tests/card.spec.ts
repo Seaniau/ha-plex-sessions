@@ -24,9 +24,9 @@ async function render(page: Page, width = 420, layout = "expandable") {
         connectedCallback() {
           this.textContent =
             this.getAttribute("icon") === "mdi:play"
-              ? "▶"
+              ? "▶︎"
               : this.getAttribute("icon") === "mdi:pause"
-                ? "Ⅱ"
+                ? "II"
                 : "⌄";
         }
       },

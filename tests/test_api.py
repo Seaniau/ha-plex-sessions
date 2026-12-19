@@ -76,3 +76,56 @@ async def test_manual(hass, enable_custom_integrations):
         assert out["type"] == "create_entry"
         await hass.async_block_till_done()
         await hass.config_entries.async_remove(entry.entry_id)
+
+
+async def test_independent_sign_in(hass, enable_custom_integrations):
+    from unittest.mock import AsyncMock
+
+    from custom_components.plex_sessions import config_flow
+
+    answers = [
+        {"id": 321, "code": "fake_code"},
+        {"authToken": None},
+        {"authToken": "cloud_fixture"},
+        [
+            {
+                "name": "Test",
+                "owned": True,
+                "provides": "server",
+                "clientIdentifier": "abc",
+                "accessToken": "server_fixture",
+                "connections": [
+                    {"uri": "https://test.plex.direct:32400"},
+                    {"uri": "http://invalid.plex.direct"},
+                    {"uri": "https://plex.direct.untrusted.example"},
+                ],
+            }
+        ],
+    ]
+    flow = hass.config_entries.flow
+    with (
+        patch.object(config_flow, "request", new=AsyncMock(side_effect=answers)),
+        patch.object(Plex, "identity", return_value=("abc", "Test")),
+        patch.object(Plex, "sessions", return_value=[]),
+    ):
+        result = await flow.async_init("plex_sessions", context={"source": "user"})
+        fid = result["flow_id"]
+        result = await flow.async_configure(fid, {"next_step_id": "plex"})
+        assert "fake_code" in result["description_placeholders"]["url"]
+        result = await flow.async_configure(fid, {})
+        assert result["errors"]["base"] == "pending"
+        result = await flow.async_configure(fid, {})
+        assert result["step_id"] == "server"
+        assert "server_fixture" not in str(result)
+        result = await flow.async_configure(fid, {"server": "0"})
+        await hass.async_block_till_done()
+        assert result["data"]["token"] == "server_fixture"
+        entry = result["result"]
+        assert entry.data["url"] == "https://test.plex.direct:32400"
+        second = await flow.async_init("plex_sessions", context={"source": "user"})
+        await flow.async_configure(second["flow_id"], {"next_step_id": "manual"})
+        end = await flow.async_configure(
+            second["flow_id"], {"url": BASE, "token": "other"}
+        )
+        assert end["reason"] == "already_configured"
+        await hass.config_entries.async_remove(entry.entry_id)

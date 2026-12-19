@@ -110,11 +110,19 @@ def parse(row: Row):
     ad = label(trans.get("audioDecision") or audio.get("decision"))
     sd = label(trans.get("subtitleDecision") or sub.get("decision"))
     decisions = {vd, ad, sd, label(part.get("decision"))}
-    if "transcode" in decisions or "burn" in decisions:
+    if "transcode" in (vd, ad, sd) or "burn" in decisions:
+        decision = "transcode"
+    elif "copy" in (vd, ad):
+        decision = "direct_stream"
+    elif "transcode" in decisions:
         decision = "transcode"
     elif decisions & {"copy", "directstream", "directStream"}:
         decision = "direct_stream"
-    elif "directplay" in decisions or "directPlay" in decisions or not trans:
+    elif (
+        "directplay" in decisions
+        or "directPlay" in decisions
+        or (not trans and bool(media))
+    ):
         decision = "direct_play"
     else:
         decision = "unknown"

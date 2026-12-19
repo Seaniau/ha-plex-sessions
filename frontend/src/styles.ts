@@ -91,6 +91,9 @@ export const styles = css`
     background: var(--ha-card-background, var(--card-background-color, #fff));
     animation: enter 0.24s ease-out;
   }
+  article.leaving {
+    animation: enter 0.16s ease-in reverse forwards;
+  }
   article:first-child {
     box-shadow: 0 -1px var(--line);
   }

@@ -1,0 +1,93 @@
+# Plex Sessions
+
+A read-only Home Assistant integration and Now Playing card for Plex Media Server. See what's playing, where it is playing, and which streams need transcoding. Each server gets a single device with aggregate sensors. The card works alongside the official Plex integration, with independent authentication and no client entities or Tautulli dependency.
+
+**Private beta.** Real-server verification, remote access and Companion app checks are still in progress. No public release or catalog submission has been made.
+
+<img src="docs/now-playing.png" width="392" alt="Two simulated streams with poster art, playback progress, Direct Play and hardware transcode details">
+
+*Browser test with fictional sessions and artwork. Colours and icons follow your Home Assistant theme.*
+
+## Install
+
+Use Home Assistant Core 2026.10 or later and a Plex server reachable over HTTPS with a trusted certificate. Sign in with the server owner's account. The card and integration ship together.
+
+### Private builds and manual installation
+
+1. Download the zip from a successful **Check Plex Sessions** workflow run or use the repository checkout.
+2. Copy the entire `custom_components/plex_sessions` directory, including `frontend`, into your Home Assistant configuration directory under `custom_components`. The result should contain `/config/custom_components/plex_sessions/manifest.json` on HA OS. Keep any other integrations in place.
+3. Restart Home Assistant at a convenient time. Open **Settings → Devices & services → Add integration → Plex Sessions**.
+4. Choose **Sign in with Plex**. Authorise the application in the linked tab, return to Home Assistant and select Submit. Prefer the local HTTPS address for your server. For a trusted reverse proxy or a custom host, choose manual setup and enter the HTTPS origin, port and Plex token in Home Assistant.
+5. Refresh the dashboard. Choose **Add card → Plex Sessions**. The card uses all permitted servers by default. Repeat integration setup for another server.
+
+For an upgrade, save a copy of the previous component folder outside `custom_components`, replace the folder and restart. Restore the previous folder and restart to roll back. Keep a backup of your HA configuration before testing development builds.
+
+### Community installation after publication
+
+Once the repository is public, add `Seaniau/ha-plex-sessions` as an **Integration** under **Settings → Marketplace → Add from link**. On Core 2026.10 with HACS use **Custom repositories → Integration**. Install, restart and continue at step 3 above. No separate dashboard package or manual resource URL is needed. [Marketplace installation requirements](https://www.home-assistant.io/integrations/marketplace/)
+
+## Card settings
+
+Start with the visual editor or paste the following into a manual card.
+
+```yaml
+type: custom:plex-sessions-card
+title: Now Playing
+layout: expandable
+backdrop: true
+show_transcode_progress: true
+hide_idle: false
+```
+
+| Option | Default | Behaviour |
+| --- | --- | --- |
+| `layout` | `expandable` | Tap Stream details to expand. Use `compact` for a smaller list or `detailed` to keep details visible. |
+| `server` | All permitted | Select a server using the editor. YAML accepts an HA config entry ID. |
+| `user`, `media_type` | All | Exact Plex display name or type such as `movie`, `episode` or `track`. Display filters have no effect on access. |
+| `title`, `empty_text` | Now Playing, Nothing playing | Heading and idle message |
+| `show_summary`, `show_user`, `show_art` | True | Control individual presentation elements |
+| `backdrop`, `hide_idle` | False | Blur artwork behind each stream or hide a healthy idle card |
+| `poster_width`, `accent` | 106, gold | Preferred width in pixels (54–160) and CSS colour |
+| `show_transcode_progress` | True | Show transcoder completion separately from playback in expanded details |
+
+Playback advances locally while playing and stops on pause or buffering. A seek or fresh snapshot corrects it. Live sessions and items without a usable duration or offset omit the timeline. A transcoder can finish processing well before playback ends.
+
+**HW** indicates a reported hardware pipeline. **HW encode** and **HW decode** identify specific stages. **SW** requires explicit software evidence. The card leaves acceleration unspecified when Plex reports too little. A request for acceleration alone cannot confirm its use. Some clients omit stream fields. Treat bandwidth as a Plex estimate in Mbit/s.
+
+## Sensors and privacy
+
+| Enabled by default | Disabled by default |
+| --- | --- |
+| Active sessions, Playing, Paused, Transcoding | Direct Play, Direct Stream, Estimated bandwidth |
+
+Enable additional aggregate entities on the server's device page. A failed connection marks sensors unavailable. An empty, successful response gives zero active sessions.
+
+**Only administrators have detailed access initially.** In the integration options, each selected HA account gets access to every viewer, title and artwork on that server. Anyone able to read aggregate sensors can still infer activity. Do not display private information on a shared screen.
+
+The optional **Structured sensor** starts off. Anonymised mode exposes technical fields and state. Full mode adds titles, users, clients and position in seconds and requires acknowledgement. Anyone who can read this sensor can see its attributes, even without permission to use the card. The `sessions` attribute is excluded from Recorder. Count changes, automation traces, third-party consumers and backups may still retain information. Disable the option to remove the sensor.
+
+Example for an anonymised sensor, substituting the actual entity ID from your device page.
+
+```jinja
+{{ (state_attr('sensor.plex_sessions_demo_session_details', 'sessions') or [])
+   | selectattr('decision', 'eq', 'transcode') | list | count }}
+```
+
+The `plex_sessions.get_sessions` action takes `config_entry_id` and returns the current snapshot for an authorised calling user. It rejects calls without a user context. Use aggregate sensors or the opt-in sensor for unattended automations. See [data and security](docs/design.md).
+
+## Monitoring and recovery
+
+Polling defaults to 10 seconds during playback and 30 seconds when idle. Try 30 and 60 seconds on a low-power server. For faster updates, enable **Use Plex notifications** in options. This experimental mode reconciles every 30 seconds while active and 120 seconds at idle, with automatic polling fallback. Each interval is adjustable from 5 to 600 seconds.
+
+- **Cannot connect** — Check that Home Assistant can resolve the chosen hostname and trust its certificate. Review local DNS rebinding rules for your own `plex.direct` addresses. Keep TLS verification enabled.
+- **Plex rejected access** — Use the HA reauthentication prompt or Reconfigure to sign in as the owner again. Never submit tokens or raw Plex responses in an issue.
+- **No accessible server** — Confirm that the integration is loaded and that your HA account has been granted access to the selected server.
+- **Missing art** — Some items lack a supported Plex metadata thumbnail. Check diagnostics for cached image count and test local access before comparing remote access.
+- **Card missing after an upgrade** — Refresh the browser or reset the Companion app frontend cache. Avoid adding duplicate resource URLs.
+- **Removal** — Remove the card from user dashboards, remove each Plex Sessions entry and uninstall the component. For a manual installation, remove only its directory and restart. The last unload unregisters the card module. Open tabs may need a refresh.
+
+## Development
+
+See the [test plan and local commands](docs/testing.md). The integration uses the [Plex Media Server API](https://developer.plex.tv/pms/). This community project is independent of Plex, Home Assistant and Tautulli.
+
+[MIT licence](LICENSE) · [Bundled library notices](custom_components/plex_sessions/frontend/THIRD_PARTY.txt)
