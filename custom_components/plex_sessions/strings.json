@@ -9,15 +9,11 @@
           "manual": "Enter an HTTPS address and token"
         }
       },
-      "plex": {
-        "title": "Sign in with Plex",
-        "description": "[Open Plex sign-in]({url}) in another tab, authorise Plex Sessions with the server owner account, then return and select Submit."
-      },
       "server": {
-        "title": "Choose a server connection",
-        "description": "Prefer a local HTTPS connection. Use manual setup for custom HTTPS hosts.",
+        "title": "Choose a Plex server",
+        "description": "Plex Sessions will try a local HTTPS connection first.",
         "data": {
-          "server": "Server and address"
+          "server": "Server"
         }
       },
       "manual": {
@@ -27,10 +23,34 @@
           "url": "Plex HTTPS address",
           "token": "Plex token"
         }
+      },
+      "authorize": {
+        "title": "Waiting for Plex authorisation…",
+        "description": "Sign in with the server owner account and allow Plex Sessions. Setup continues automatically once Plex confirms access."
+      },
+      "expired": {
+        "title": "Plex sign-in expired",
+        "menu_options": {
+          "plex": "Try signing in again",
+          "manual": "Enter an HTTPS address and token"
+        }
+      },
+      "retry": {
+        "title": "Could not reach Plex",
+        "menu_options": {
+          "plex": "Try signing in again",
+          "manual": "Enter an HTTPS address and token"
+        }
+      },
+      "connection": {
+        "title": "Choose a connection for {server}",
+        "description": "Choose a secure connection that Home Assistant can reach. Remote connections may use your internet connection.",
+        "data": {
+          "connection": "Server address"
+        }
       }
     },
     "error": {
-      "pending": "Plex has not confirmed sign-in yet. Complete sign-in and try again.",
       "cannot_connect": "Unable to read sessions. Check connectivity and the HTTPS certificate.",
       "invalid_auth": "Plex rejected access. Check the account and token.",
       "invalid_url": "Enter an HTTPS origin without a path, query or credentials."

@@ -1,20 +1,21 @@
 """Independent Plex PIN sign-in, HTTPS manual setup and per-server options."""
 
+from contextlib import suppress
 from uuid import uuid4
 
 import voluptuous as vol
 from aiohttp import ClientError
 from homeassistant import config_entries as ce
 from homeassistant.core import callback
+from homeassistant.data_entry_flow import UnknownFlow
 from homeassistant.helpers import selector as sel
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from yarl import URL
 
-from .api import AuthError, Plex, headers, origin, request
+from .api import AuthError, Plex, origin
 from .const import DOMAIN
+from .sign_in import owned_servers, start_sign_in, wait_for_token
 
 ERRORS = (ClientError, TimeoutError, KeyError, TypeError, ValueError, AttributeError)
-CLOUD = "https://plex.tv/api/v2"
 
 
 class Flow(ce.ConfigFlow, domain=DOMAIN):
@@ -23,7 +24,7 @@ class Flow(ce.ConfigFlow, domain=DOMAIN):
     def __init__(self):
         self.client = uuid4().hex
         self.servers = {}
-        self.pin = None
+        self.poll_task = None
 
     @staticmethod
     @callback
@@ -40,84 +41,119 @@ class Flow(ce.ConfigFlow, domain=DOMAIN):
         return await self.async_step_user()
 
     async def async_step_plex(self, user_input=None):
+        """Open Plex in Home Assistant's native external step."""
         session = async_get_clientsession(self.hass)
-        errors = {}
         try:
-            if not self.pin:
-                pin = await request(
-                    session,
-                    CLOUD + "/pins",
-                    headers(self.client),
-                    method="POST",
-                    params={"strong": "true"},
-                )
-                self.pin = int(pin["id"])
-                self.link = (
-                    "https://app.plex.tv/auth#?"
-                    + URL()
-                    .with_query(
-                        {
-                            "clientID": self.client,
-                            "code": pin["code"],
-                            "context[device][product]": "Plex Sessions",
-                        }
-                    )
-                    .raw_query_string
-                )
-            elif user_input is not None:
-                result = await request(
-                    session, f"{CLOUD}/pins/{self.pin}", headers(self.client)
-                )
-                if token := result.get("authToken"):
-                    resources = await request(
-                        session,
-                        CLOUD + "/resources",
-                        headers(self.client, token),
-                        params={"includeHttps": "1"},
-                    )
-                    for server in resources:
-                        if not server.get("owned") or "server" not in server.get(
-                            "provides", ""
-                        ).split(","):
-                            continue
-                        for link in server.get("connections", []):
-                            url = URL(link["uri"])
-                            if url.scheme != "https" or not (url.host or "").endswith(
-                                ".plex.direct"
-                            ):
-                                continue
-                            self.servers[str(len(self.servers))] = (
-                                server["name"],
-                                origin(str(url)),
-                                server.get("accessToken") or token,
-                                server["clientIdentifier"],
-                            )
-                    if not self.servers:
-                        return self.async_abort(reason="no_servers")
-                    return await self.async_step_server()
-                errors["base"] = "pending"
+            self.link, pin_id, lifetime = await start_sign_in(
+                self.hass, session, self.client
+            )
         except (*ERRORS, AuthError):
-            return self.async_abort(reason="cannot_connect")
-        return self.async_show_form(
-            step_id="plex",
-            data_schema=vol.Schema({}),
-            description_placeholders={"url": self.link},
-            errors=errors,
+            return await self.async_step_retry()
+        self.token = None
+        self.failure = None
+        self.poll_task = self.hass.async_create_background_task(
+            self._wait_for_plex(session, pin_id, lifetime),
+            "Plex Sessions sign-in",
+            eager_start=False,
+        )
+        return await self.async_step_authorize()
+
+    async def _wait_for_plex(self, session, pin_id, lifetime):
+        try:
+            self.token = await wait_for_token(session, self.client, pin_id, lifetime)
+        except TimeoutError:
+            self.failure = "expired"
+        except (*ERRORS, AuthError):
+            self.failure = "retry"
+        # The external step signals the frontend, which fetches the next step.
+        with suppress(UnknownFlow):
+            await self.hass.config_entries.flow.async_configure(self.flow_id)
+
+    @callback
+    def async_remove(self):
+        if self.poll_task and not self.poll_task.done():
+            self.poll_task.cancel()
+
+    async def async_step_authorize(self, user_input=None):
+        if self.failure or self.token:
+            return self.async_external_step_done(
+                next_step_id=self.failure or "discover"
+            )
+        return self.async_external_step(step_id="authorize", url=self.link)
+
+    async def async_step_expired(self, user_input=None):
+        return self.async_show_menu(step_id="expired", menu_options=["plex", "manual"])
+
+    async def async_step_retry(self, user_input=None):
+        return self.async_show_menu(step_id="retry", menu_options=["plex", "manual"])
+
+    async def async_step_discover(self, user_input=None):
+        try:
+            self.servers = await owned_servers(
+                async_get_clientsession(self.hass), self.client, self.token
+            )
+        except (*ERRORS, AuthError):
+            return await self.async_step_retry()
+        finally:
+            self.token = None
+        if not self.servers:
+            return self.async_abort(reason="no_servers")
+        if self.source in (ce.SOURCE_REAUTH, ce.SOURCE_RECONFIGURE):
+            server_id = self._existing_entry().unique_id
+            if server_id not in self.servers:
+                return self.async_abort(reason="wrong_server")
+            return await self._try_local(server_id)
+        if len(self.servers) == 1:
+            return await self._try_local(next(iter(self.servers)))
+        return await self.async_step_server()
+
+    def _existing_entry(self):
+        return (
+            self._get_reauth_entry()
+            if self.source == ce.SOURCE_REAUTH
+            else self._get_reconfigure_entry()
         )
 
     async def async_step_server(self, user_input=None):
-        errors = {}
         if user_input:
-            _, url, token, expected = self.servers[user_input["server"]]
-            result = await self.connect(url, token, expected)
-            if not isinstance(result, str):
-                return result
-            errors["base"] = result
-        choices = {k: f"{v[0]} · {v[1]}" for k, v in self.servers.items()}
+            return await self._try_local(user_input["server"])
+        choices = {k: v.name for k, v in self.servers.items()}
         return self.async_show_form(
             step_id="server",
             data_schema=vol.Schema({vol.Required("server"): vol.In(choices)}),
-            errors=errors,
+        )
+
+    async def _try_local(self, server_id):
+        """Use one verified local connection. Remote access always needs a choice."""
+        self.selected = server_id
+        server = self.servers[server_id]
+        self.addresses = sorted(
+            server.connections, key=lambda url: not server.connections[url]
+        )
+        if server.connections[self.addresses[0]]:
+            result = await self.connect(self.addresses[0], server.token, server_id)
+            if not isinstance(result, str):
+                return result
+            return await self.async_step_connection(error=result)
+        return await self.async_step_connection()
+
+    async def async_step_connection(self, user_input=None, *, error=None):
+        server = self.servers[self.selected]
+        if user_input:
+            address = self.addresses[int(user_input["connection"])]
+            result = await self.connect(address, server.token, self.selected)
+            if not isinstance(result, str):
+                return result
+            error = result
+        choices = {
+            str(i): f"{'Local' if server.connections[url] else 'Remote'} · {url}"
+            for i, url in enumerate(self.addresses)
+        }
+        return self.async_show_form(
+            step_id="connection",
+            description_placeholders={"server": server.name},
+            data_schema=vol.Schema({vol.Required("connection"): vol.In(choices)}),
+            errors={"base": error} if error else {},
         )
 
     async def async_step_manual(self, user_input=None):
@@ -159,11 +195,7 @@ class Flow(ce.ConfigFlow, domain=DOMAIN):
             return "cannot_connect"
         await self.async_set_unique_id(server)
         if self.source in (ce.SOURCE_REAUTH, ce.SOURCE_RECONFIGURE):
-            entry = (
-                self._get_reauth_entry()
-                if self.source == ce.SOURCE_REAUTH
-                else self._get_reconfigure_entry()
-            )
+            entry = self._existing_entry()
             if entry.unique_id != server:
                 return self.async_abort(reason="wrong_server")
             return self.async_update_reload_and_abort(entry, data=data, title=title)

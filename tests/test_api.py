@@ -79,9 +79,13 @@ async def test_manual(hass, enable_custom_integrations):
 
 
 async def test_independent_sign_in(hass, enable_custom_integrations):
+    import asyncio
     from unittest.mock import AsyncMock
 
-    from custom_components.plex_sessions import config_flow
+    from homeassistant.core import callback
+    from homeassistant.data_entry_flow import EVENT_DATA_ENTRY_FLOW_PROGRESSED
+
+    from custom_components.plex_sessions import sign_in
 
     answers = [
         {"id": 321, "code": "fake_code"},
@@ -104,20 +108,26 @@ async def test_independent_sign_in(hass, enable_custom_integrations):
     ]
     flow = hass.config_entries.flow
     with (
-        patch.object(config_flow, "request", new=AsyncMock(side_effect=answers)),
+        patch.object(sign_in, "request", new=AsyncMock(side_effect=answers)),
+        patch.object(sign_in, "POLL_INTERVAL", 0),
         patch.object(Plex, "identity", return_value=("abc", "Test")),
         patch.object(Plex, "sessions", return_value=[]),
     ):
         result = await flow.async_init("plex_sessions", context={"source": "user"})
         fid = result["flow_id"]
+        progressed = asyncio.Event()
+        hass.bus.async_listen_once(
+            EVENT_DATA_ENTRY_FLOW_PROGRESSED, callback(lambda event: progressed.set())
+        )
         result = await flow.async_configure(fid, {"next_step_id": "plex"})
-        assert "fake_code" in result["description_placeholders"]["url"]
-        result = await flow.async_configure(fid, {})
-        assert result["errors"]["base"] == "pending"
-        result = await flow.async_configure(fid, {})
-        assert result["step_id"] == "server"
+        assert result["type"] == "external"
+        assert "fake_code" in result["url"] and "forwardUrl" not in result["url"]
+        assert (await flow.async_configure(fid))["type"] == "external"
+        await asyncio.wait_for(progressed.wait(), 2)
+        result = await flow.async_configure(fid)
+        assert result["step_id"] == "connection"
         assert "server_fixture" not in str(result)
-        result = await flow.async_configure(fid, {"server": "0"})
+        result = await flow.async_configure(fid, {"connection": "0"})
         await hass.async_block_till_done()
         assert result["data"]["token"] == "server_fixture"
         entry = result["result"]

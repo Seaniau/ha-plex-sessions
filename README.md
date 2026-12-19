@@ -17,7 +17,7 @@ Use Home Assistant Core 2026.10 or later and a Plex server reachable over HTTPS 
 1. Download the zip from a successful **Check Plex Sessions** workflow run or use the repository checkout.
 2. Copy the entire `custom_components/plex_sessions` directory, including `frontend`, into your Home Assistant configuration directory under `custom_components`. The result should contain `/config/custom_components/plex_sessions/manifest.json` on HA OS. Keep any other integrations in place.
 3. Restart Home Assistant at a convenient time. Open **Settings → Devices & services → Add integration → Plex Sessions**.
-4. Choose **Sign in with Plex**. Authorise the application in the linked tab, return to Home Assistant and select Submit. Prefer the local HTTPS address for your server. For a trusted reverse proxy or a custom host, choose manual setup and enter the HTTPS origin, port and Plex token in Home Assistant.
+4. Choose **Sign in with Plex**. Allow Plex Sessions in the Plex window. Home Assistant continues automatically. If you own several servers, choose one by name. Setup tries a local HTTPS connection and checks the server identity and access to sessions. If needed, select an address to retry or use a remote connection. For a trusted reverse proxy or a custom host, choose manual setup and enter the HTTPS origin, port and Plex token in Home Assistant.
 5. Reload the Home Assistant page. Choose **Add card → Plex Sessions**. The card uses all permitted servers by default. Repeat integration setup for another server.
 
 For an upgrade, save a copy of the previous component folder outside `custom_components`, replace the folder, restart Home Assistant and reload the page. Restore the previous folder and restart to roll back. Keep a backup of your HA configuration before testing development builds.
@@ -81,6 +81,7 @@ The `plex_sessions.get_sessions` action takes `config_entry_id` and returns the 
 
 Polling defaults to 10 seconds during playback and 30 seconds when idle. Try 30 and 60 seconds on a low-power server. For faster updates, enable **Use Plex notifications** in options. This experimental mode reconciles every 30 seconds while active and 120 seconds at idle, with automatic polling fallback. Each interval is adjustable from 5 to 600 seconds.
 
+- **Sign-in window** — If your browser blocks the popup, use the link in the Home Assistant dialog. If the window stays open after approval, switch back to Home Assistant. An expired sign-in offers a fresh attempt. To sign in again for an existing server, choose **Reconfigure** on its integration entry.
 - **Cannot connect** — Check that Home Assistant can resolve the chosen hostname and trust its certificate. Review local DNS rebinding rules for your own `plex.direct` addresses. Keep TLS verification enabled.
 - **Plex rejected access** — Use the HA reauthentication prompt or Reconfigure to sign in as the owner again. Never submit tokens or raw Plex responses in an issue.
 - **No accessible server** — Confirm that the integration is loaded and that your HA account has been granted access to the selected server.

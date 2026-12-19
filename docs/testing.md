@@ -36,6 +36,12 @@ Record each check with build SHA, client type, observed result and any discrepan
 
 On beta 2, live polling checks covered play, pause, resume and stop. The active count matched the official integration. Plex Web testing confirmed episode artwork, local and remote client labels, audio conversion and hardware video transcoding. The tester also reported a brief “Connecting…” flash with **Hide when idle** enabled. For beta 3, leave the dashboard idle for a minute, then start and stop playback. Check that the card appears only during the session and stays hidden after the exit animation.
 
+The tester observed noticeably quicker updates after enabling Plex WebSocket notifications. Long-duration checks, event loss and reconnection still need live measurements.
+
+On beta 4, a local Chromium run against Home Assistant 2026.12.2 used simulated Plex approval and a single synthetic server. The native setup dialog opened the popup. The return page closed it and setup reached the Home Assistant device naming screen without a manual confirmation or address choice. Real Plex sign-in still needs verification.
+
+For beta 4, test **Reconfigure → Sign in with Plex** on the existing server. Verify automatic continuation with one local server and no additional Submit click. Check that the existing device, settings, card and entities remain in place. Repeat via HA Cloud and the Companion app, recording separately whether the browser closes the popup and whether setup continues.
+
 | Stage | Check | Expected result |
 | --- | --- | --- |
 | Setup | Compare official Plex and new active count during playback | Same stable count after one polling cycle, no new media players |

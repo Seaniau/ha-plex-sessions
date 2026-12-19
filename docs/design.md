@@ -4,6 +4,10 @@
 
 Plex Sessions uses a separate Plex client ID and credentials. Plex sign-in requests a PIN from plex.tv and lists owner resources with secure plex.direct connections. The chosen server token is kept in a Home Assistant config entry. Manual mode accepts a trusted HTTPS origin and token. The integration checks the server identity at setup and reconfiguration. Protect the HA configuration and backups as secrets. Plex credentials can carry privileges beyond the read operations this integration uses.
 
+Home Assistant opens Plex in an external setup step. When available, the Home Assistant frontend origin is sent to Plex for the return address. The public return page only closes the window or displays instructions. It accepts no credentials or flow identifiers and cannot advance setup. Home Assistant checks the strong PIN directly with plex.tv every two seconds until approval, cancellation or expiry (at most five minutes). This also works when the browser cannot reach the return page. The setup check runs independently of the session update settings.
+
+The server list groups secure addresses by machine identifier. Automatic selection is limited to a Plex-reported local address without relay. Remote connections require explicit selection. Reauthentication and reconfiguration only accept the original server identity.
+
 Only the server sees the token in a request header during normal monitoring. No Plex URL, token, raw session key or media file path is needed by the card. Reauthentication is required after token revocation. Diagnostics report connection and request counts only.
 
 ## Sessions
