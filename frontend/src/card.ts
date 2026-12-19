@@ -88,7 +88,9 @@ class PlexSessions extends LitElement {
   private timer?: number;
   private anchor = 0;
   private pendingExit?: number;
+  private connectionWarning?: number;
   private accept(p: Payload) {
+    window.clearTimeout(this.connectionWarning);
     window.clearTimeout(this.pendingExit);
     const apply = () => {
       this.error =
@@ -166,11 +168,23 @@ class PlexSessions extends LitElement {
   }
   private offline = () => {
     window.clearTimeout(this.pendingExit);
-    this.error = "Reconnecting to Home Assistant…";
     this.snapshot = undefined;
+    this.awaitSnapshot();
     this.sync();
   };
+  private awaitSnapshot() {
+    this.error = "";
+    window.clearTimeout(this.connectionWarning);
+    // Keep short connection gaps quiet while still surfacing a stalled subscription.
+    this.connectionWarning = window.setTimeout(() => {
+      this.error =
+        "Waiting for Plex Sessions. Check the Home Assistant connection.";
+      this.requestUpdate();
+    }, 5000);
+  }
   private reset() {
+    window.clearTimeout(this.connectionWarning);
+    this.error = "";
     window.clearTimeout(this.pendingExit);
     this.generation++;
     this.connection?.removeEventListener?.("disconnected", this.offline);
@@ -184,6 +198,7 @@ class PlexSessions extends LitElement {
     if (!this.ha || !this.isConnected || this.connection === this.ha.connection)
       return;
     this.reset();
+    this.awaitSnapshot();
     const gen = this.generation;
     const conn = (this.connection = this.ha.connection);
     conn.addEventListener?.("disconnected", this.offline);
@@ -201,6 +216,7 @@ class PlexSessions extends LitElement {
       })
       .catch(() => {
         if (gen === this.generation) {
+          window.clearTimeout(this.connectionWarning);
           this.error =
             "Plex Sessions is unavailable. Check the integration and refresh.";
           this.sync();
@@ -462,7 +478,11 @@ class PlexSessions extends LitElement {
           : missing.length
             ? missing.map((s) => s.name).join(", ") + " unavailable"
             : "");
-    this.hidden = !!(cfg.hide_idle && !rows.length && !message);
+    // A new subscription has no snapshot yet, including after HA remounts a card.
+    // Leave the subscription running so the first matching session can wake it.
+    const pending = !this.snapshot && !this.error;
+    this.hidden = !!(cfg.hide_idle && !rows.length && (pending || !message));
+    if (this.hidden) return nothing;
     this.style.setProperty(
       "--ps-accent",
       cfg.accent && CSS.supports("color", cfg.accent) ? cfg.accent : "#eba920",

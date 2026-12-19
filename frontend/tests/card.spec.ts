@@ -289,3 +289,127 @@ test("playback interpolation advances playing sessions only", async ({
   });
   await expect(playback.first()).toHaveAttribute("aria-valuenow", "0");
 });
+
+test("hide_idle stays collapsed between mounting and the first snapshot", async ({
+  page,
+}) => {
+  await page.addScriptTag({ path: cardPath, type: "module" });
+  await page.evaluate(async () => {
+    await customElements.whenDefined("plex-sessions-card");
+    const w = window as any;
+    w.card = document.createElement("plex-sessions-card");
+    w.card.setConfig({ hide_idle: true });
+    w.offline = () => {};
+    w.deliveries = [];
+    w.card.hass = {
+      connection: {
+        subscribeMessage: async (cb: unknown) => {
+          w.deliveries.push(cb);
+          return () => {};
+        },
+        addEventListener: (_: string, cb: unknown) => {
+          w.offline = cb;
+        },
+      },
+    };
+    document.body.append(w.card);
+    w.idle = {
+      version: 1,
+      now: 0,
+      servers: [{ id: "demo", name: "Demo", available: true, sessions: [] }],
+    };
+  });
+  const card = page.locator("plex-sessions-card");
+  const collapsed = async () => {
+    // Check before sending the snapshot. An eventual assertion could miss a flash.
+    expect(await card.isVisible()).toBe(false);
+    expect(await page.locator("ha-card").count()).toBe(0);
+  };
+  await collapsed();
+  await page.evaluate(() => {
+    const w = window as any;
+    w.deliveries[0](w.idle);
+  });
+  await collapsed();
+  await page.evaluate(() => {
+    const w = window as any;
+    w.card.remove();
+    document.body.append(w.card);
+  });
+  await collapsed();
+  await page.evaluate(() => {
+    const w = window as any;
+    w.deliveries[1](w.idle);
+    w.offline();
+  });
+  await collapsed();
+  await page.evaluate(() => {
+    const w = window as any;
+    const data = structuredClone(w.idle);
+    data.servers[0].sessions.push({
+      id: "abc",
+      title: "Morning",
+      type: "movie",
+      state: "playing",
+      decision: "direct_play",
+    });
+    w.deliveries[1](data);
+  });
+  await expect(page.locator("article")).toContainText("Morning");
+  await page.evaluate(() => {
+    const w = window as any;
+    w.deliveries[1](w.idle);
+  });
+  await expect(card).toBeHidden();
+  await page.evaluate(() => {
+    const w = window as any;
+    w.deliveries[1]({ ...w.idle, servers: [] });
+  });
+  await expect(page.getByRole("status")).toContainText("No accessible server");
+});
+
+test("hide_idle reports persistent connection loss and recovers", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await render(page);
+  await page.evaluate(() => {
+    const w = window as any;
+    w.card.setConfig({ hide_idle: true });
+    w.card.hass = {
+      connection: {
+        addEventListener: (_: string, cb: unknown) => {
+          w.offline = cb;
+        },
+        subscribeMessage: async (cb: any) => {
+          w.receive = cb;
+          w.idle = {
+            ...w.data,
+            servers: [{ ...w.data.servers[0], sessions: [] }],
+          };
+          cb(w.idle);
+          return () => {};
+        },
+      },
+    };
+    w.offline();
+  });
+  await page.clock.fastForward(1000);
+  await expect(page.locator("plex-sessions-card")).toBeHidden();
+  await page.clock.fastForward(4500);
+  await expect(page.getByRole("status")).toContainText(
+    "Check the Home Assistant connection",
+  );
+  await page.evaluate(() => {
+    const w = window as any;
+    w.receive(w.idle);
+  });
+  await expect(page.locator("plex-sessions-card")).toBeHidden();
+  await page.evaluate(() => {
+    const w = window as any;
+    w.offline();
+    w.receive(w.idle);
+  });
+  await page.clock.fastForward(6000);
+  await expect(page.locator("plex-sessions-card")).toBeHidden();
+});

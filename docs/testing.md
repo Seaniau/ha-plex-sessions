@@ -32,7 +32,9 @@ Commit changes to the compiled module alongside the TypeScript source. CI checks
 
 Use an owned Plex server. Never save real responses or unsanitised traces as test fixtures. To check the parser before installation, run `python tools/build_probe.py` in the checkout and run `python3 plex-check.pyz` locally in an interactive terminal. Use the trusted HTTPS origin and a token entered at the hidden prompt. The probe uses one read-only request and reports counts, artwork path coverage and field names. The optional probe does not test authentication via Plex sign-in or notification reliability.
 
-Record each check with build SHA, client type, observed result and any discrepancy. All live checks below are pending until verified on the actual installation.
+Record each check with build SHA, client type, observed result and any discrepancy. Treat each check below as pending until verified on the actual installation.
+
+On beta 2, live polling checks covered play, pause, resume and stop. The active count matched the official integration. Plex Web testing confirmed episode artwork, local and remote client labels, audio conversion and hardware video transcoding. The tester also reported a brief “Connecting…” flash with **Hide when idle** enabled. For beta 3, leave the dashboard idle for a minute, then start and stop playback. Check that the card appears only during the session and stays hidden after the exit animation.
 
 | Stage | Check | Expected result |
 | --- | --- | --- |

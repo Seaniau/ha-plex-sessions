@@ -18,9 +18,9 @@ Use Home Assistant Core 2026.10 or later and a Plex server reachable over HTTPS 
 2. Copy the entire `custom_components/plex_sessions` directory, including `frontend`, into your Home Assistant configuration directory under `custom_components`. The result should contain `/config/custom_components/plex_sessions/manifest.json` on HA OS. Keep any other integrations in place.
 3. Restart Home Assistant at a convenient time. Open **Settings → Devices & services → Add integration → Plex Sessions**.
 4. Choose **Sign in with Plex**. Authorise the application in the linked tab, return to Home Assistant and select Submit. Prefer the local HTTPS address for your server. For a trusted reverse proxy or a custom host, choose manual setup and enter the HTTPS origin, port and Plex token in Home Assistant.
-5. Refresh the dashboard. Choose **Add card → Plex Sessions**. The card uses all permitted servers by default. Repeat integration setup for another server.
+5. Reload the Home Assistant page. Choose **Add card → Plex Sessions**. The card uses all permitted servers by default. Repeat integration setup for another server.
 
-For an upgrade, save a copy of the previous component folder outside `custom_components`, replace the folder and restart. Restore the previous folder and restart to roll back. Keep a backup of your HA configuration before testing development builds.
+For an upgrade, save a copy of the previous component folder outside `custom_components`, replace the folder, restart Home Assistant and reload the page. Restore the previous folder and restart to roll back. Keep a backup of your HA configuration before testing development builds.
 
 ### Community installation after publication
 
@@ -49,6 +49,8 @@ hide_idle: false
 | `backdrop`, `hide_idle` | False | Blur artwork behind each stream or hide a healthy idle card |
 | `poster_width`, `accent` | 106, gold | Preferred width in pixels (54–160) and CSS colour |
 | `show_transcode_progress` | True | Show transcoder completion separately from playback in expanded details |
+
+With **Hide when idle** enabled, the card stays hidden during startup and brief reconnects. It appears when a matching session starts. Access errors remain visible, and a connection warning appears after five seconds without an initial session update.
 
 Playback advances locally while playing and stops on pause or buffering. A seek or fresh snapshot corrects it. Live sessions and items without a usable duration or offset omit the timeline. A transcoder can finish processing well before playback ends.
 
