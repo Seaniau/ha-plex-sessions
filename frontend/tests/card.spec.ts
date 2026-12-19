@@ -245,3 +245,47 @@ test("compact and detailed, filters, pause, idle and errors", async ({
   });
   await expect(page.getByRole("status")).toContainText("unavailable");
 });
+
+test("editor updates and lifecycle cleanup", async ({ page }) => {
+  await render(page);
+  await page.evaluate(() => {
+    const w = window as any;
+    const editor = w.card.constructor.getConfigElement();
+    editor.setConfig({ type: "custom:plex-sessions-card", layout: "compact" });
+    editor.addEventListener("config-changed", (event: any) => {
+      w.card.setConfig(event.detail.config);
+    });
+    document.body.append(editor);
+  });
+  await page.locator("select[name=layout]").selectOption("detailed");
+  await expect(page.locator("dl")).toHaveCount(2);
+  await page.locator("input[name=show_art]").uncheck();
+  await expect(page.locator("img")).toHaveCount(0);
+  await page.evaluate(() => {
+    const w = window as any;
+    w.update({ version: 2, servers: [] });
+  });
+  await expect(page.getByRole("status")).toContainText("Card update required");
+});
+test("playback interpolation advances playing sessions only", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await render(page);
+  const playback = page.getByRole("progressbar", { name: "Playback" });
+  const old = Number(await playback.first().getAttribute("aria-valuenow"));
+  const paused = Number(await playback.last().getAttribute("aria-valuenow"));
+  await page.clock.fastForward(120000);
+  expect(
+    Number(await playback.first().getAttribute("aria-valuenow")),
+  ).toBeGreaterThan(old);
+  expect(Number(await playback.last().getAttribute("aria-valuenow"))).toEqual(
+    paused,
+  );
+  await page.evaluate(() => {
+    const w = window as any;
+    w.data.servers[0].sessions[0].position = 10;
+    w.update(w.data);
+  });
+  await expect(playback.first()).toHaveAttribute("aria-valuenow", "0");
+});
