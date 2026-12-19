@@ -1,0 +1,18 @@
+{
+  "domain": "plex_sessions",
+  "name": "Plex Sessions",
+  "codeowners": [
+    "@Seaniau"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "frontend",
+    "http",
+    "websocket_api"
+  ],
+  "documentation": "https://github.com/Seaniau/ha-plex-sessions",
+  "integration_type": "service",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/Seaniau/ha-plex-sessions/issues",
+  "version": "0.3.0-beta.1"
+}

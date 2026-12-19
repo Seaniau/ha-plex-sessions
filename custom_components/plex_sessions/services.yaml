@@ -1,0 +1,10 @@
+get_sessions:
+  name: Get sessions
+  description: Return the current sessions for one permitted Plex server. Requires a user context.
+  fields:
+    config_entry_id:
+      name: Plex server
+      required: true
+      selector:
+        config_entry:
+          integration: plex_sessions

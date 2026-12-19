@@ -1,0 +1,68 @@
+{
+  "title": "Plex Sessions",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Plex",
+        "menu_options": {
+          "plex": "Sign in with Plex",
+          "manual": "Enter an HTTPS address and token"
+        }
+      },
+      "plex": {
+        "title": "Sign in with Plex",
+        "description": "[Open Plex sign-in]({url}) in another tab, authorise Plex Sessions with the server owner account, then return and select Submit."
+      },
+      "server": {
+        "title": "Choose a server connection",
+        "description": "Prefer a local HTTPS connection. Use manual setup for custom HTTPS hosts.",
+        "data": {
+          "server": "Server and address"
+        }
+      },
+      "manual": {
+        "title": "Connect directly",
+        "description": "Enter the trusted server origin, including the HTTPS port. Use a token with permission to view all sessions.",
+        "data": {
+          "url": "Plex HTTPS address",
+          "token": "Plex token"
+        }
+      }
+    },
+    "error": {
+      "pending": "Plex has not confirmed sign-in yet. Complete sign-in and try again.",
+      "cannot_connect": "Unable to read sessions. Check connectivity and the HTTPS certificate.",
+      "invalid_auth": "Plex rejected access. Check the account and token.",
+      "invalid_url": "Enter an HTTPS origin without a path, query or credentials."
+    },
+    "abort": {
+      "already_configured": "This server is already configured.",
+      "cannot_connect": "Unable to contact Plex. Please start again.",
+      "no_servers": "No owned Plex servers with a secure plex.direct address found. Try manual setup.",
+      "wrong_server": "This is a different Plex server.",
+      "reauth_successful": "Plex authentication updated.",
+      "reconfigure_successful": "Server connection updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Sessions and access",
+        "description": "Selected users can see all sessions and artwork on this server. A structured sensor is visible to anyone who can read it, independently of this list. Full includes names and titles. Its session list is excluded from Recorder but may appear in traces.",
+        "data": {
+          "users": "Additional Home Assistant users",
+          "notifications": "Use Plex notifications with polling fallback (experimental)",
+          "active": "Polling during playback (seconds)",
+          "idle": "Idle polling (seconds)",
+          "reconcile_active": "Reconcile during playback (seconds)",
+          "reconcile_idle": "Reconcile while idle (seconds)",
+          "exposure": "Structured sensor",
+          "ack": "I accept exposing viewing details through the full sensor"
+        }
+      }
+    },
+    "error": {
+      "ack": "Confirm that other users may see names and titles."
+    }
+  }
+}

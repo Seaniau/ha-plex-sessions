@@ -1,0 +1,24 @@
+{
+  "name": "plex-sessions-card",
+  "version": "0.3.0-beta.1",
+  "description": "",
+  "scripts": {
+    "test": "playwright test",
+    "build": "tsc && esbuild src/card.ts --bundle --format=esm --minify --legal-comments=inline --outfile=../custom_components/plex_sessions/frontend/plex-sessions-card.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "lit": "^3.3.3"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2"
+  },
+  "private": true
+}
