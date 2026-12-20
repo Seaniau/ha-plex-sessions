@@ -1,6 +1,7 @@
 {
   "domain": "plex_sessions",
   "name": "Plex Sessions",
+  "categories": ["media_entertainment.tv_streaming"],
   "codeowners": [
     "@Seaniau"
   ],
