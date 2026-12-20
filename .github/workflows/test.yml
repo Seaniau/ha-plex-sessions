@@ -47,9 +47,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: python tools/validate.py
-      - run: git archive --format=zip -o plex-sessions.zip HEAD custom_components
+      - run: git archive --format=zip -o plex-sessions.zip HEAD LICENSE custom_components
       - uses: actions/upload-artifact@v7
         with:
-          name: plex-sessions-private-build
+          name: plex-sessions-build
           path: plex-sessions.zip
           retention-days: 7

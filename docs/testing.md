@@ -28,7 +28,7 @@ python3.14 -m venv .current
 
 Commit changes to the compiled module alongside the TypeScript source. CI checks for drift. Transport tests use a temporary loopback TLS server. No real credentials are needed for any CI job.
 
-## Private live checks
+## Live checks
 
 Use an owned Plex server. Never save real responses or unsanitised traces as test fixtures. To check the parser before installation, run `python tools/build_probe.py` in the checkout and run `python3 plex-check.pyz` locally in an interactive terminal. Use the trusted HTTPS origin and a token entered at the hidden prompt. The probe uses one read-only request and reports counts, artwork path coverage and field names. The optional probe does not test authentication via Plex sign-in or notification reliability.
 
@@ -44,7 +44,7 @@ Beta 5 adds an automated WebSocket disconnect and recovery check. It verifies th
 
 With synthetic sessions in Chromium, the native card editor was exercised on Home Assistant 2026.10.4 and 2026.12.2. An early bundle load originally left the card unregistered on 2026.10.4. After deferring registration, both versions loaded the card, updated the preview, saved changes, retained the selected server on disk and reopened the editor. The form fitted a 390 px viewport on both versions. Companion app checks remain separate.
 
-Before publishing, try editing an existing card in the live dashboard. Change the accent and artwork size, toggle artwork and idle visibility, then save and reopen the card. Verify the previous server selection and all unrelated settings remain intact.
+The project owner tested the native editor on their own installation and approved it for the public beta.
 
 | Stage | Check | Expected result |
 | --- | --- | --- |
@@ -59,4 +59,4 @@ Before publishing, try editing an existing card in the live dashboard. Change th
 | Privacy | Test structured modes and inspect history | Session attribute absent from Recorder and removed when disabled |
 | Removal | Remove a second test server, then last test entry | Other servers remain usable, no orphan devices, entities or resource entries |
 
-Keep the repository private until the owner approves publication. CI produces a test archive only. Marketplace installation and public catalog checks require a public repository and must be tested separately after authorisation.
+Marketplace installation by link requires a public repository. Verify the beta install and upgrade path after publication. Catalog inclusion is a separate submission.
