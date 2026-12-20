@@ -1,6 +1,6 @@
 # Plex Sessions
 
-A read-only Home Assistant integration and Now Playing card for Plex Media Server. See what's playing, where it is playing, and which streams need transcoding. Each server gets a single device with aggregate sensors. The card works alongside the official Plex integration, with independent authentication and no client entities or Tautulli dependency.
+A read-only Home Assistant integration and Now Playing card for Plex Media Server. See what's playing, where it is playing, and which streams need transcoding. Each server gets a single device with aggregate sensors. The card works alongside the official Plex integration, with independent authentication and no client entities.
 
 **Private beta.** Real-server verification, remote access and Companion app checks are still in progress. No public release or catalog submission has been made.
 
@@ -97,6 +97,10 @@ Polling defaults to 10 seconds during playback and 30 seconds when idle. Try 30 
 
 ## Development
 
-See the [test plan and local commands](docs/testing.md). The integration uses the [Plex Media Server API](https://developer.plex.tv/pms/). This community project is independent of Plex, Home Assistant and Tautulli.
+See the [test plan and local commands](docs/testing.md). The integration uses the [Plex Media Server API](https://developer.plex.tv/pms/). This community project is independent of Plex and Home Assistant.
 
 [MIT licence](LICENSE) · [Bundled library notices](custom_components/plex_sessions/frontend/THIRD_PARTY.txt)
+
+## Acknowledgements
+
+Plex Sessions was developed collaboratively with OpenAI Codex and ChatGPT.
