@@ -16,6 +16,7 @@ from homeassistant.exceptions import (
     ServiceValidationError,
     Unauthorized,
 )
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import (
     async_dispatcher_connect,
@@ -25,6 +26,8 @@ from homeassistant.helpers.dispatcher import (
 from .api import AuthError, Plex
 from .const import API_VERSION, CARD_PATH, DOMAIN, SIGNAL
 from .coordinator import Sessions
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 PLATFORMS = [Platform.SENSOR]
 
