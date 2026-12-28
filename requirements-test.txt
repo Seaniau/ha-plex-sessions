@@ -2,3 +2,6 @@ pytest-homeassistant-custom-component==0.13.375
 ruff==0.17.8
 home-assistant-frontend==20260930.5
 trustme==1.2.1
+
+# The Home Assistant test harness patches habluetooth.util.recover_adapter.
+habluetooth==9.0.0
