@@ -59,4 +59,4 @@ The project owner tested the native editor on their own installation and approve
 | Privacy | Test structured modes and inspect history | Session attribute absent from Recorder and removed when disabled |
 | Removal | Remove a second test server, then last test entry | Other servers remain usable, no orphan devices, entities or resource entries |
 
-Marketplace installation by link requires a public repository. Verify the beta install and upgrade path after publication. Catalog inclusion is a separate submission.
+Marketplace installation by link requires a public repository. Verify the release install and upgrade path after publication. Catalog inclusion is a separate submission.

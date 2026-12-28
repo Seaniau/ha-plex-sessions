@@ -2,7 +2,7 @@
 
 A read-only Home Assistant integration and Now Playing card for Plex Media Server. See what's playing, where it is playing, and which streams need transcoding. Each server gets a single device with aggregate sensors. The card works alongside the official Plex integration, with independent authentication and no client entities.
 
-**Public beta.** Community testing is welcome. Please share reproducible [bug reports](https://github.com/Seaniau/ha-plex-sessions/issues/new?template=bug_report.md) and [feature requests](https://github.com/Seaniau/ha-plex-sessions/issues/new?template=feature_request.md), especially for different Plex clients, multiple servers and remote access.
+Community feedback is welcome. Please share reproducible [bug reports](https://github.com/Seaniau/ha-plex-sessions/issues/new?template=bug_report.md) and [feature requests](https://github.com/Seaniau/ha-plex-sessions/issues/new?template=feature_request.md), especially for different Plex clients, multiple servers and remote access.
 
 <img src="docs/now-playing.png" width="392" alt="Two simulated streams with poster art, playback progress, Direct Play and hardware transcode details">
 
@@ -14,7 +14,7 @@ Use Home Assistant Core 2026.10.4 or later and a Plex server reachable over HTTP
 
 ### Manual installation
 
-1. Download the beta ZIP from [GitHub Releases](https://github.com/Seaniau/ha-plex-sessions/releases) and extract it.
+1. Download the release ZIP from [GitHub Releases](https://github.com/Seaniau/ha-plex-sessions/releases) and extract it.
 2. Copy the entire `custom_components/plex_sessions` directory, including `frontend`, into your Home Assistant configuration directory under `custom_components`. The result should contain `/config/custom_components/plex_sessions/manifest.json` on HA OS. Keep any other integrations in place.
 3. Restart Home Assistant at a convenient time. Open **Settings → Devices & services → Add integration → Plex Sessions**.
 4. Choose **Sign in with Plex**. Allow Plex Sessions in the Plex window. Home Assistant continues automatically. If you own several servers, choose one by name. Setup tries a local HTTPS connection and checks the server identity and access to sessions. If needed, select an address to retry or use a remote connection. For a trusted reverse proxy or a custom host, choose manual setup and enter the HTTPS origin, port and Plex token in Home Assistant.
@@ -24,9 +24,9 @@ For an upgrade, save a copy of the previous component folder outside `custom_com
 
 ### Marketplace or HACS
 
-On Home Assistant 2026.11 or later, open **Settings → Marketplace → Add from link**, connect GitHub when prompted, and add `https://github.com/Seaniau/ha-plex-sessions` as an **Integration**. Enable the repository's **Pre-release** switch and select the beta version. On Home Assistant 2026.10.4 with HACS, add the same URL under **Custom repositories → Integration** and enable beta versions. After installation, restart Home Assistant, add the integration under **Devices & services**, then add the **Plex Sessions** card from the dashboard editor. [Marketplace installation requirements](https://www.home-assistant.io/integrations/marketplace/)
+On Home Assistant 2026.11 or later, open **Settings → Marketplace → Add from link**, connect GitHub when prompted, and add `https://github.com/Seaniau/ha-plex-sessions` as an **Integration**. On Home Assistant 2026.10.4 with HACS, add the same URL under **Custom repositories → Integration**. After installation, restart Home Assistant, add the integration under **Devices & services**, then add the **Plex Sessions** card from the dashboard editor. [Marketplace installation requirements](https://www.home-assistant.io/integrations/marketplace/)
 
-## Compatibility and beta limitations
+## Compatibility and limitations
 
 - Tested with Home Assistant 2026.10.4 and 2026.12.2. Core 2026.10.4 is the minimum supported version.
 - Automatic discovery lists owned servers with secure `plex.direct` addresses. Use manual setup for other trusted HTTPS origins. A valid certificate and permission to read Plex sessions are required.
